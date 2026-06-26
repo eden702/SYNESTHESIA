@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한글-색 변환기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#473C5C;
+    --ink-soft:#8A7FA3;
+    --line:rgba(130,108,168,0.20);
+    --glass:rgba(255,255,255,0.50);
+    --glass-strong:rgba(255,255,255,0.72);
+    --accent:#B58AE8;
+    --accent-deep:#9A66D6;
+    --accent-soft:rgba(181,138,232,0.25);
+    --void:#0A0A12;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html, body{ margin:0; min-height:100vh; }
+
+  body{
+    position:relative;
+    background:linear-gradient(160deg,#F6F0FC 0%, #ECF4FC 48%, #FDF0F6 100%);
+    color:var(--ink);
+    font-family:'Noto Sans KR', sans-serif;
+    display:flex;
+    justify-content:center;
+    padding:48px 18px 64px;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+
+  /* ---- 몽환적으로 떠다니는 파스텔 오로라 배경 ---- */
+  .aurora{
+    position:fixed;
+    inset:0;
+    z-index:-1;
+    overflow:hidden;
+    pointer-events:none;
+  }
+  .aurora .blob{
+    position:absolute;
+    border-radius:50%;
+    filter:blur(75px);
+    opacity:.62;
+    will-change:transform;
+  }
+  .aurora .b1{ width:380px; height:380px; top:-100px; left:-80px; background:#E1C6FB; animation:drift1 30s ease-in-out infinite alternate; }
+  .aurora .b2{ width:430px; height:430px; top:18%; right:-130px; background:#BFE2FF; animation:drift2 36s ease-in-out infinite alternate; }
+  .aurora .b3{ width:380px; height:380px; bottom:-120px; left:8%; background:#FFD2EA; animation:drift3 32s ease-in-out infinite alternate; }
+  .aurora .b4{ width:320px; height:320px; bottom:6%; right:4%; background:#CFF6E4; animation:drift4 27s ease-in-out infinite alternate; }
+
+  @keyframes drift1{ from{ transform:translate(0,0) scale(1); } to{ transform:translate(50px,70px) scale(1.16); } }
+  @keyframes drift2{ from{ transform:translate(0,0) scale(1); } to{ transform:translate(-60px,40px) scale(.88); } }
+  @keyframes drift3{ from{ transform:translate(0,0) scale(1); } to{ transform:translate(35px,-55px) scale(1.12); } }
+  @keyframes drift4{ from{ transform:translate(0,0) scale(1); } to{ transform:translate(-35px,-30px) scale(1.08); } }
+
+  @media (prefers-reduced-motion: reduce){
+    .aurora .blob{ animation:none; }
+  }
+
+  .mono{ font-family:'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
+
+  .sheet{ position:relative; width:100%; max-width:560px; }
+
+  .eyebrow{
+    font-family:'Noto Sans KR', sans-serif;
+    font-weight:600;
+    font-size:11.5px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--accent-deep);
+    margin:0 0 12px;
+  }
+
+  h1{
+    font-family:'Gowun Batang', serif;
+    font-weight:700;
+    font-size:33px;
+    line-height:1.28;
+    margin:0 0 12px;
+    letter-spacing:-0.01em;
+    text-shadow:0 0 22px rgba(181,138,232,.35), 0 0 42px rgba(255,205,232,.3);
+  }
+
+  .lede{
+    font-size:14.5px;
+    line-height:1.7;
+    color:var(--ink-soft);
+    margin:0 0 32px;
+    max-width:46ch;
+  }
+
+  label.field-label{
+    display:block;
+    font-family:'Noto Sans KR', sans-serif;
+    font-weight:600;
+    font-size:11.5px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:9px;
+  }
+
+  .input-row{ display:flex; gap:10px; margin-bottom:32px; }
+
+  #text-input{
+    flex:1;
+    font-family:'Noto Sans KR', sans-serif;
+    font-size:17px;
+    font-weight:500;
+    padding:14px 18px;
+    border:1px solid rgba(255,255,255,.7);
+    border-radius:18px;
+    background:var(--glass);
+    backdrop-filter:blur(16px) saturate(160%);
+    -webkit-backdrop-filter:blur(16px) saturate(160%);
+    color:var(--ink);
+    outline:none;
+    box-shadow:0 6px 24px rgba(150,120,200,.12);
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  #text-input::placeholder{ color:#A89BC4; font-weight:400; }
+  #text-input:focus-visible{
+    border-color:var(--accent);
+    box-shadow:0 0 0 4px var(--accent-soft);
+  }
+
+  .specimen{
+    border:1px solid rgba(255,255,255,.65);
+    border-radius:26px;
+    background:var(--glass);
+    backdrop-filter:blur(20px) saturate(160%);
+    -webkit-backdrop-filter:blur(20px) saturate(160%);
+    box-shadow:0 14px 44px rgba(150,120,200,.18);
+    padding:18px;
+    margin-bottom:16px;
+  }
+
+  .canvas-wrap{
+    position:relative;
+    width:100%;
+    aspect-ratio:1/1;
+    border-radius:16px;
+    overflow:hidden;
+    background:var(--void);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);
+  }
+  #canvas{ width:100%; height:100%; display:block; transition:filter .15s ease; }
+
+  .specimen-caption{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-top:14px;
+    padding-top:13px;
+    border-top:1px solid var(--line);
+    font-family:'Noto Sans KR', sans-serif;
+    font-size:11.5px;
+    letter-spacing:.04em;
+    color:var(--ink-soft);
+  }
+  #specimen-text{ color:var(--ink); font-weight:600; }
+
+  .actions{ display:flex; justify-content:flex-end; margin-bottom:36px; }
+
+  button{
+    font-family:'Noto Sans KR', sans-serif;
+    font-weight:500;
+    font-size:13px;
+    background:var(--glass);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.7);
+    color:var(--ink-soft);
+    padding:10px 18px;
+    border-radius:999px;
+    cursor:pointer;
+    box-shadow:0 4px 16px rgba(150,120,200,.14);
+    transition:border-color .15s ease, color .15s ease, box-shadow .15s ease;
+  }
+  button:hover{ border-color:var(--accent); color:var(--accent-deep); box-shadow:0 6px 20px rgba(150,120,200,.22); }
+  button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  button:disabled{ opacity:.4; cursor:not-allowed; }
+
+  details{ border-top:1px solid var(--line); padding-top:18px; }
+  summary{
+    font-family:'Noto Sans KR', sans-serif;
+    font-weight:600;
+    font-size:11.5px;
+    letter-spacing:.1em;
+    color:var(--ink-soft);
+    cursor:pointer;
+    list-style:none;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  summary::-webkit-details-marker{ display:none; }
+  summary::before{
+    content:'▸';
+    font-size:10px;
+    color:var(--accent);
+    transition:transform .15s ease;
+  }
+  details[open] summary::before{ transform:rotate(90deg); }
+  summary:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; }
+
+  .formula{ margin-top:18px; display:flex; flex-direction:column; gap:12px; }
+  .formula-row{ display:flex; align-items:center; gap:12px; font-size:13px; }
+  .formula-char{
+    font-family:'Gowun Batang', serif;
+    font-size:21px;
+    width:32px;
+    flex:none;
+    text-align:center;
+    color:var(--ink);
+    transition:color .2s ease, text-shadow .2s ease;
+  }
+  .formula-char.is-center{
+    color:var(--accent-deep);
+    font-weight:700;
+    text-shadow:0 0 12px rgba(181,138,232,.65);
+  }
+  .formula-chips{ display:flex; flex-wrap:wrap; gap:6px; flex:1; }
+  .chip{
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    font-family:'Noto Sans KR', sans-serif;
+    font-size:11px;
+    color:var(--ink-soft);
+    background:rgba(255,255,255,.55);
+    border:1px solid rgba(255,255,255,.7);
+    border-radius:999px;
+    padding:4px 10px 4px 6px;
+  }
+  .chip .num{ font-family:'JetBrains Mono', monospace; }
+  .swatch{
+    width:9px; height:9px;
+    border-radius:50%;
+    border:1px solid rgba(0,0,0,.15);
+    flex:none;
+  }
+  .empty-note{
+    font-size:12.5px;
+    color:var(--ink-soft);
+    font-style:italic;
+    margin-top:18px;
+  }
+
+  .site-footer-note{
+    display:block;
+    width:100%;
+    text-align:center;
+    font-size:11px;
+    line-height:1.7;
+    color:var(--ink-soft);
+    opacity:0.55;
+    margin-top:40px;
+    padding-bottom:8px;
+  }
+
+  @media (max-width:420px){
+    h1{ font-size:27px; }
+    .input-row{ flex-direction:column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="aurora" aria-hidden="true">
+  <span class="blob b1"></span>
+  <span class="blob b2"></span>
+  <span class="blob b3"></span>
+  <span class="blob b4"></span>
+</div>
+
+<div class="sheet">
+
+  <p class="eyebrow">HANGEUL-COLOR&nbsp;SYNESTHESIA&nbsp;CONVERTER</p>
+  <h1>한글-색 변환기</h1>
+  <p class="lede">당신의 글자를 색으로 간직하세요!<br>(한글만 입력 가능합니다)</p>
+
+  <label class="field-label" for="text-input">입력</label>
+  <div class="input-row">
+    <input id="text-input" type="text" maxlength="40" placeholder="한글을 입력하세요 (예: 사랑)" autocomplete="off" autocorrect="off" spellcheck="false">
+  </div>
+
+  <div class="specimen">
+    <div class="canvas-wrap">
+      <canvas id="canvas"></canvas>
+    </div>
+    <div class="specimen-caption">
+      <span>표본</span>
+      <span id="specimen-text" class="mono">—</span>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="download-btn" disabled>이미지로 저장</button>
+  </div>
+
+  <details id="formula-details">
+    <summary>조색 기록 — 글자별 색 구성</summary>
+    <div id="formula" class="formula"></div>
+    <p id="empty-note" class="empty-note">한글을 입력하면 음절별 색 구성이 여기에 표시됩니다.</p>
+  </details>
+
+  <p class="site-footer-note">본 변환기는 한 공감각자 개인의 기준으로 제작되었습니다.<br>따라서 다른 공감각자의 기준에는 부합하지 않을 수 있습니다.</p>
+
+</div>
+
+<script>
+(function(){
+
+  /* ---------------------------------------------------------------------
+   * 1. 한글 분해 테이블 (유니코드 조합 순서)
+   * ------------------------------------------------------------------- */
+  const CHO  = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+  const JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+  const JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+
+  function decompose(ch){
+    const code = ch.codePointAt(0) - 0xAC00;
+    if (code < 0 || code > 11171) return null;
+    return {
+      cho:  CHO[Math.floor(code / (21*28))],
+      jung: JUNG[Math.floor((code % (21*28)) / 28)],
+      jong: JONG[code % 28]
+    };
+  }
+
+  /* ---------------------------------------------------------------------
+   * 2. 색 규칙
+   * ------------------------------------------------------------------- */
+  const BASE_COLOR = {
+    'ㄱ':'#690202','ㄴ':'#FFFA9C','ㄷ':'#562312','ㄹ':'#FDFFA9','ㅁ':'#3A0D09',
+    'ㅂ':'#858585','ㅅ':'#D8FFA5','ㅇ':'#FFFFFF','ㅈ':'#D3A666','ㅊ':'#056E00',
+    'ㅋ':'#C6C6C6','ㅌ':'#349E82','ㅍ':'#007B56','ㅎ':'#8EC546',
+    'ㄲ':'#C6184F','ㄸ':'#371000','ㅃ':'#660509','ㅆ':'#043200','ㅉ':'#370000'
+  };
+
+  const COMPLEX_JONG = {
+    'ㄵ':'#959277','ㄶ':'#D4FF9F','ㄺ':'#FF93CC','ㄻ':'#1D0C62','ㄼ':'#8E8E8E',
+    'ㄽ':'#CDFF7E','ㄾ':'#00AB36','ㄿ':'#0008EA','ㅀ':'#83D72E','ㅄ':'#898B86'
+  };
+
+  const HEUL_BONUS_VOWELS  = new Set(['ㅐ','ㅘ','ㅙ','ㅚ','ㅛ','ㅢ']); // ㅎ + 이 모음들 -> #E2A731 추가
+  const WHITE_ADD_VOWELS   = new Set(['ㅐ','ㅑ','ㅔ','ㅣ']);          // 백색 1/4 추가
+  const MIDDLE_EMPHASIS_MULTIPLIER = 2.0; // 글자 수가 홀수일 때 정가운데 글자 초성의 비중 배수
+  const HSL_MOD = {
+    'ㅘ': {sat:1.2, light:1.2},
+    'ㅙ': {sat:1.2, light:1.0},
+    'ㅚ': {sat:0.8, light:1.0},
+    'ㅛ': {sat:1.0, light:1.2},
+    'ㅝ': {sat:1.0, light:0.8},
+    'ㅞ': {sat:1.2, light:0.8}
+  };
+
+  /* ---------------------------------------------------------------------
+   * 3. 색 변환 유틸 (HSL 보정용)
+   * ------------------------------------------------------------------- */
+  function hexToRgb(hex){
+    hex = hex.replace('#','');
+    return [
+      parseInt(hex.substring(0,2),16),
+      parseInt(hex.substring(2,4),16),
+      parseInt(hex.substring(4,6),16)
+    ];
+  }
+
+  function rgbToHsl(r,g,b){
+    r/=255; g/=255; b/=255;
+    const max=Math.max(r,g,b), min=Math.min(r,g,b);
+    let h=0, s=0, l=(max+min)/2;
+    if (max !== min){
+      const d = max-min;
+      s = l > 0.5 ? d/(2-max-min) : d/(max+min);
+      switch(max){
+        case r: h=(g-b)/d + (g<b?6:0); break;
+        case g: h=(b-r)/d + 2; break;
+        case b: h=(r-g)/d + 4; break;
+      }
+      h/=6;
+    }
+    return [h*360, s*100, l*100];
+  }
+
+  function hslToRgb(h,s,l){
+    h/=360; s/=100; l/=100;
+    let r,g,b;
+    if (s===0){ r=g=b=l; }
+    else{
+      const hue2rgb=(p,q,t)=>{
+        if (t<0) t+=1;
+        if (t>1) t-=1;
+        if (t<1/6) return p+(q-p)*6*t;
+        if (t<1/2) return q;
+        if (t<2/3) return p+(q-p)*(2/3-t)*6;
+        return p;
+      };
+      const q = l<0.5 ? l*(1+s) : l+s-l*s;
+      const p = 2*l-q;
+      r = hue2rgb(p,q,h+1/3);
+      g = hue2rgb(p,q,h);
+      b = hue2rgb(p,q,h-1/3);
+    }
+    return [Math.round(r*255), Math.round(g*255), Math.round(b*255)];
+  }
+
+  function adjustHSL(rgb, satMul, lightMul){
+    const [h,s,l] = rgbToHsl(rgb[0],rgb[1],rgb[2]);
+    const ns = Math.min(100, Math.max(0, s*satMul));
+    const nl = Math.min(100, Math.max(0, l*lightMul));
+    return hslToRgb(h, ns, nl);
+  }
+
+  function rgbToHex(rgb){
+    return '#' + rgb.map(v => v.toString(16).padStart(2,'0')).join('').toUpperCase();
+  }
+
+  /* ---------------------------------------------------------------------
+   * 4. 음절 -> 색 성분(entries) 계산
+   *    entry = { rgb:[r,g,b], weight:number, label:string }
+   * ------------------------------------------------------------------- */
+  function buildEntriesForSyllable(cho, jung, jong){
+    const entries = [];
+
+    // 초성 (가중치 1.0 기준 단위)
+    entries.push({ rgb: hexToRgb(BASE_COLOR[cho]), weight: 1.0, label: cho + ' 초성' });
+
+    // 종성 (초성의 1/2 양)
+    if (jong){
+      if (jong === 'ㄳ'){
+        // #690202 : #D8FFA5 = 2 : 1 비율, 합이 종성 몫(0.5)이 되도록 분배
+        entries.push({ rgb: hexToRgb('#690202'), weight: 1/3,  label: 'ㄳ 종성·690202' });
+        entries.push({ rgb: hexToRgb('#D8FFA5'), weight: 1/6,  label: 'ㄳ 종성·D8FFA5' });
+      } else if (COMPLEX_JONG[jong]){
+        entries.push({ rgb: hexToRgb(COMPLEX_JONG[jong]), weight: 0.5, label: jong + ' 종성' });
+      } else {
+        entries.push({ rgb: hexToRgb(BASE_COLOR[jong]), weight: 0.5, label: jong + ' 종성' });
+      }
+    }
+
+    // ㅎ + 특정 모음 보너스 (ㅎ의 1/4 양, 초성·종성 각각의 비중 기준)
+    if (HEUL_BONUS_VOWELS.has(jung)){
+      if (cho === 'ㅎ') entries.push({ rgb: hexToRgb('#E2A731'), weight: 0.25, label: 'ㅎ 보너스' });
+      if (jong === 'ㅎ') entries.push({ rgb: hexToRgb('#E2A731'), weight: 0.125, label: 'ㅎ 보너스(종성)' });
+    }
+
+    // 모음에 의한 채도/명도 보정 — 이 음절에서 만들어진 색에 모두 적용
+    if (HSL_MOD[jung]){
+      const m = HSL_MOD[jung];
+      for (const e of entries) e.rgb = adjustHSL(e.rgb, m.sat, m.light);
+    }
+
+    // 모음에 의한 백색 추가 (초성 비중의 1/4)
+    if (WHITE_ADD_VOWELS.has(jung)){
+      entries.push({ rgb: [255,255,255], weight: 0.25, label: '백색 추가' });
+    }
+
+    return entries;
+  }
+
+  function buildEntriesForText(text){
+    const breakdown = [];
+    for (const ch of text){
+      const d = decompose(ch);
+      if (!d){ continue; } // 한글 음절이 아니면 건너뜀 (공백, 영문, 기호 등)
+      const entries = buildEntriesForSyllable(d.cho, d.jung, d.jong);
+      breakdown.push({ ch, ...d, entries, isCenter:false });
+    }
+
+    // 글자 수가 홀수면 정가운데 글자의 초성 비중을 가장 크게 강조
+    // (entries[0]은 buildEntriesForSyllable 구성상 항상 초성 항목)
+    const n = breakdown.length;
+    if (n > 0 && n % 2 === 1){
+      const midIdx = (n - 1) / 2;
+      breakdown[midIdx].entries[0].weight *= MIDDLE_EMPHASIS_MULTIPLIER;
+      breakdown[midIdx].isCenter = true;
+    }
+
+    const allEntries = [];
+    breakdown.forEach(b => allEntries.push(...b.entries));
+    return { allEntries, breakdown };
+  }
+
+  /* ---------------------------------------------------------------------
+   * 5. 결정론적 난수 (같은 글자 -> 같은 배치)
+   * ------------------------------------------------------------------- */
+  function hashString(str){
+    let h = 1779033703 ^ str.length;
+    for (let i=0;i<str.length;i++){
+      h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+      h = (h << 13) | (h >>> 19);
+    }
+    return h >>> 0;
+  }
+
+  function mulberry32(seed){
+    let a = seed;
+    return function(){
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* ---------------------------------------------------------------------
+   * 6. 캔버스 렌더링 — 에어브러시 질감의 원형 색 덩어리
+   * ------------------------------------------------------------------- */
+  const canvas = document.getElementById('canvas');
+
+  function drawNoiseOnto(ctx, w, h, alpha, compositeOp){
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.ceil(w));
+    off.height = Math.max(1, Math.ceil(h));
+    const octx = off.getContext('2d');
+    const img = octx.createImageData(off.width, off.height);
+    for (let i=0; i<img.data.length; i+=4){
+      const v = Math.floor(Math.random()*255);
+      img.data[i]=v; img.data[i+1]=v; img.data[i+2]=v;
+      img.data[i+3]=Math.floor(255*alpha);
+    }
+    octx.putImageData(img,0,0);
+    ctx.save();
+    if (compositeOp) ctx.globalCompositeOperation = compositeOp;
+    ctx.drawImage(off, 0, 0, w, h);
+    ctx.restore();
+  }
+
+  function drawBlobPath(ctx, cx, cy, baseR, rand){
+    const points = 7 + Math.floor(rand()*4);     // 7~10개의 꼭짓점으로 비정형 윤곽 생성
+    const jitter = 0.18 + rand()*0.14;            // 반지름이 ±18~32% 흔들려 도장찍은 듯한 윤곽이 됨
+    const rotOffset = rand()*Math.PI*2;
+    const pts = [];
+    for (let i=0;i<points;i++){
+      const angle = rotOffset + (i/points)*Math.PI*2;
+      const rr = baseR * (1 + (rand()-0.5)*2*jitter);
+      pts.push([cx + rr*Math.cos(angle), cy + rr*Math.sin(angle)]);
+    }
+    ctx.beginPath();
+    const last = pts[points-1], first = pts[0];
+    let mid = [(last[0]+first[0])/2, (last[1]+first[1])/2];
+    ctx.moveTo(mid[0], mid[1]);
+    for (let i=0;i<points;i++){
+      const next = pts[(i+1)%points];
+      const midNext = [(pts[i][0]+next[0])/2, (pts[i][1]+next[1])/2];
+      ctx.quadraticCurveTo(pts[i][0], pts[i][1], midNext[0], midNext[1]);
+    }
+    ctx.closePath();
+  }
+
+  function render(text){
+    const { allEntries, breakdown } = buildEntriesForText(text);
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const size = canvas.clientWidth || 320;
+    canvas.width  = Math.round(size*dpr);
+    canvas.height = Math.round(size*dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,size,size);
+
+    // 검정 배경 + 미세한 별가루 그레인
+    ctx.fillStyle = '#0A0A12';
+    ctx.fillRect(0,0,size,size);
+    drawNoiseOnto(ctx, size, size, 0.035);
+
+    updateFormula(breakdown);
+    document.getElementById('specimen-text').textContent = text.trim() ? text : '—';
+    document.getElementById('download-btn').disabled = allEntries.length === 0;
+
+    if (allEntries.length === 0){
+      canvas.style.filter = 'none';
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.setLineDash([5,7]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(size/2, size/2, size*0.27, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    const cx = size/2, cy = size/2;
+    const boundR = size * 0.27;                                  // 처음에 점선으로 보이는 원과 같은 크기로 맞춤
+
+    // 같은 색끼리는 글자 수와 무관하게 무조건 하나로 합쳐서 한 덩어리로 그림
+    const colorMap = new Map();
+    allEntries.forEach(e=>{
+      const key = e.rgb[0] + ',' + e.rgb[1] + ',' + e.rgb[2];
+      if (colorMap.has(key)) colorMap.get(key).weight += e.weight;
+      else colorMap.set(key, { rgb: e.rgb, weight: e.weight });
+    });
+    const mergedEntries = Array.from(colorMap.values());
+
+    // ── 겹침 최소 우선 배치 ──────────────────────────────────────────────
+    // 원 크기를 억지로 키워 경계를 채우는 대신,
+    // 각 색의 비율(weight)에 맞는 크기를 유지하면서
+    // 서로 거의 맞닿되 8% 미만만 겹치도록 유기적으로 배치한다.
+    const rand = mulberry32(hashString(text));
+    const sorted = mergedEntries.slice().sort((a,b)=> b.weight - a.weight);
+
+    // 전체 weight 합에 비례해 unitR 결정 — boundR 안에 예쁘게 들어오는 기준
+    const sumWeight = mergedEntries.reduce((s,e)=> s + e.weight, 0);
+    const unitR = boundR * Math.sqrt(0.62 / Math.max(0.05, sumWeight));
+
+    const placed = [];
+    const seedRand = mulberry32(hashString(text + 'pack'));
+
+    sorted.forEach((e, idx)=>{
+      const blobR = Math.max(6, unitR * Math.sqrt(e.weight));
+
+      if (idx === 0){
+        // 가장 큰 색은 중앙에
+        placed.push({ x:cx, y:cy, r:blobR, rgb:e.rgb });
+        return;
+      }
+
+      // 후보 위치: 이미 놓인 원들의 바깥쪽 접선 위치를 우선 탐색 (서클 팩킹 방식)
+      const candidates = [];
+
+      // 기존 원 각각에 대해 "맞닿는" 위치를 각도별로 생성
+      for (const p of placed){
+        const contactD = p.r + blobR;                      // 정확히 맞닿는 거리
+        const anglesN = 18;
+        for (let ai = 0; ai < anglesN; ai++){
+          const angle = (ai / anglesN) * Math.PI * 2 + seedRand() * 0.18;
+          candidates.push({
+            x: p.x + contactD * Math.cos(angle),
+            y: p.y + contactD * Math.sin(angle)
+          });
+        }
+      }
+      // 추가 랜덤 후보 (빈 공간 채움용)
+      for (let i = 0; i < 40; i++){
+        const angle = seedRand() * Math.PI * 2;
+        const rr = boundR * 0.55 * Math.sqrt(seedRand());
+        candidates.push({ x: cx + rr*Math.cos(angle), y: cy + rr*Math.sin(angle) });
+      }
+
+      // 각 후보를 평가: 겹침 8% 초과 배제, 중심과의 거리 패널티, 맞닿음 보너스
+      let bestPos = null, bestScore = Infinity;
+      for (const cand of candidates){
+        const { x: px, y: py } = cand;
+        // boundR 기준 영역 안에만 허용 (여유 20%)
+        if (Math.hypot(px - cx, py - cy) + blobR > boundR * 1.22) continue;
+
+        let violates = false;
+        let closestGap = Infinity;
+        for (const p of placed){
+          const d = Math.hypot(px - p.x, py - p.y);
+          const gap = d - (blobR + p.r);
+          // 8% 초과 겹침 배제
+          if (gap < -(blobR + p.r) * 0.08){ violates = true; break; }
+          if (gap < closestGap) closestGap = gap;
+        }
+        if (violates) continue;
+
+        // 점수: 가장 가까운 원과 살짝 맞닿을수록 낮음(좋음), 중심에서 멀수록 패널티
+        const touchScore = Math.abs(closestGap);           // 0에 가까울수록 예쁘게 붙음
+        const centerPenalty = Math.hypot(px-cx, py-cy) * 0.4;
+        const score = touchScore + centerPenalty;
+        if (score < bestScore){ bestScore = score; bestPos = { x:px, y:py }; }
+      }
+
+      // 좋은 자리를 못 찾으면 겹침 최소인 랜덤 위치로 대체
+      if (!bestPos){
+        let fbPos = null, fbGap = -Infinity;
+        for (let i = 0; i < 60; i++){
+          const angle = seedRand() * Math.PI * 2;
+          const rr = boundR * Math.sqrt(seedRand());
+          const px = cx + rr*Math.cos(angle);
+          const py = cy + rr*Math.sin(angle);
+          let minGap = Infinity;
+          for (const p of placed){
+            const gap = Math.hypot(px-p.x, py-p.y) - (blobR + p.r);
+            if (gap < minGap) minGap = gap;
+          }
+          if (minGap > fbGap){ fbGap = minGap; fbPos = { x:px, y:py }; }
+        }
+        if (fbPos) bestPos = fbPos;
+      }
+
+      if (bestPos) placed.push({ x:bestPos.x, y:bestPos.y, r:blobR, rgb:e.rgb });
+    });
+
+    // 오프스크린 버퍼에 먼저 또렷하게 그린 뒤, 그레인 입히고 블러로 합성
+    const buf = document.createElement('canvas');
+    buf.width = size*dpr; buf.height = size*dpr;
+    const bctx = buf.getContext('2d');
+    bctx.setTransform(dpr,0,0,dpr,0,0);
+
+    placed.forEach(p=>{
+      const [rr,gg,bb] = p.rgb;
+
+      // --- 크레파스 효과: 여러 겹의 반투명 레이어를 조금씩 어긋나게 쌓아 두께감 표현 ---
+      const layers = 6;
+      for (let li = 0; li < layers; li++){
+        const layerRand = mulberry32(hashString(text + li + p.x));
+        const ox = (layerRand() - 0.5) * p.r * 0.18; // 미세한 오프셋
+        const oy = (layerRand() - 0.5) * p.r * 0.18;
+        const rScale = 0.88 + layerRand() * 0.24;    // 레이어마다 크기 조금씩 다르게
+        const alpha = 0.28 + layerRand() * 0.22;      // 반투명으로 겹겹이
+
+        drawBlobPath(bctx, p.x + ox, p.y + oy, p.r * rScale, layerRand);
+
+        // 크레파스: 중심이 진하고 가장자리는 불규칙하게 얇아지는 선형 질감
+        const grad = bctx.createRadialGradient(
+          p.x + ox - p.r*0.1, p.y + oy - p.r*0.1, 0,
+          p.x + ox, p.y + oy, p.r * rScale * 1.1
+        );
+        grad.addColorStop(0,    `rgba(${rr},${gg},${bb},${Math.min(1, alpha*1.4)})`);
+        grad.addColorStop(0.4,  `rgba(${rr},${gg},${bb},${alpha})`);
+        grad.addColorStop(0.75, `rgba(${rr},${gg},${bb},${alpha*0.5})`);
+        grad.addColorStop(1,    `rgba(${rr},${gg},${bb},0)`);
+        bctx.fillStyle = grad;
+        bctx.fill();
+      }
+    });
+
+    // 색이 칠해진 영역에만 거친 그레인 입히기 (크레파스 종이 질감)
+    drawNoiseOnto(bctx, size, size, 0.10, 'source-atop');
+
+    // 캔버스 합성 (블러는 Canvas2D 컨텍스트 필터 대신 CSS 필터로 적용 —
+    // 사파리/iOS는 ctx.filter 블러를 지원하지 않으므로 엘리먼트 단위 CSS filter를 사용)
+    ctx.drawImage(buf, 0, 0, size, size);
+    // Feather 20% 감소, opacity 90%
+    canvas.style.filter = `blur(${Math.max(3.2, size*0.0136)}px) opacity(90%)`;
+  }
+
+  /* ---------------------------------------------------------------------
+   * 7. 조색 기록(범례) 패널
+   * ------------------------------------------------------------------- */
+  function updateFormula(breakdown){
+    const wrap = document.getElementById('formula');
+    const emptyNote = document.getElementById('empty-note');
+    wrap.innerHTML = '';
+
+    if (breakdown.length === 0){
+      emptyNote.style.display = 'block';
+      return;
+    }
+    emptyNote.style.display = 'none';
+
+    breakdown.forEach(item=>{
+      const row = document.createElement('div');
+      row.className = 'formula-row';
+
+      const charEl = document.createElement('div');
+      charEl.className = 'formula-char' + (item.isCenter ? ' is-center' : '');
+      charEl.textContent = item.ch;
+      if (item.isCenter) charEl.title = '정가운데 글자 — 초성 비중 ×' + MIDDLE_EMPHASIS_MULTIPLIER + ' 강조';
+      row.appendChild(charEl);
+
+      const chips = document.createElement('div');
+      chips.className = 'formula-chips';
+      item.entries.forEach(e=>{
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        const dot = document.createElement('span');
+        dot.className = 'swatch';
+        dot.style.background = rgbToHex(e.rgb);
+        chip.appendChild(dot);
+        const labelText = document.createTextNode(e.label + ' ');
+        const numEl = document.createElement('span');
+        numEl.className = 'num';
+        numEl.textContent = '×' + (Math.round(e.weight*1000)/1000);
+        chip.appendChild(labelText);
+        chip.appendChild(numEl);
+        chips.appendChild(chip);
+      });
+      row.appendChild(chips);
+      wrap.appendChild(row);
+    });
+  }
+
+  /* ---------------------------------------------------------------------
+   * 8. 이벤트 연결
+   * ------------------------------------------------------------------- */
+  const input = document.getElementById('text-input');
+
+  // 한글(자모·완성형 음절)만 허용. 조합 중(IME composing)에는 건드리지 않고,
+  // 조합이 끝난 시점/직접 입력(붙여넣기, 영문 등)에만 한글 외 문자를 제거함
+  function sanitizeHangul(str){
+    return str.replace(/[^\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF\uAC00-\uD7A3]/g, '');
+  }
+
+  function sanitizeInputValue(){
+    const before = input.value;
+    const after = sanitizeHangul(before);
+    if (after !== before){
+      const removedBeforeCursor = before.slice(0, input.selectionStart || 0).length
+        - sanitizeHangul(before.slice(0, input.selectionStart || 0)).length;
+      const newPos = Math.max(0, (input.selectionStart || 0) - removedBeforeCursor);
+      input.value = after;
+      try { input.setSelectionRange(newPos, newPos); } catch(e){}
+    }
+  }
+
+  let debounceTimer = null;
+  function scheduleRender(){
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(()=> render(input.value), 180);
+  }
+
+  input.addEventListener('input', (e)=>{
+    if (!e.isComposing){ sanitizeInputValue(); }
+    scheduleRender();
+  });
+  input.addEventListener('compositionend', ()=>{
+    sanitizeInputValue();
+    scheduleRender();
+  });
+  window.addEventListener('resize', ()=> render(input.value));
+
+  document.getElementById('download-btn').addEventListener('click', ()=>{
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    const label = (input.value.trim() || 'specimen').slice(0,20);
+    a.href = url;
+    a.download = `한글색채-${label}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+
+  // 초기 렌더
+  render('');
+
+})();
+</script>
+</body>
+</html>
